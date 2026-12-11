@@ -1,10 +1,12 @@
 package com.artem.liquidschedule.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.Composable
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -95,8 +97,8 @@ private fun Square2x2GlassContent(
     primaryTextColor: Color,
     secondaryTextColor: Color,
     emojiText: String,
-    mediaBitmap: android.graphics.Bitmap?,
-    progressBitmap: android.graphics.Bitmap
+    mediaBitmap: Bitmap?,
+    progressBitmap: Bitmap
 ) {
     val stateTitle = when (status) {
         is ScheduleStatus.Lesson -> "УРОК ${status.lesson.number}"
@@ -209,7 +211,7 @@ class ScheduleWidgetReceiver : GlanceAppWidgetReceiver() {
 
     override fun onUpdate(
         context: Context,
-        appWidgetManager: android.appwidget.AppWidgetManager,
+        appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
