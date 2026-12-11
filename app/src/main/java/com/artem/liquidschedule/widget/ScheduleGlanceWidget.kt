@@ -1,21 +1,29 @@
 package com.artem.liquidschedule.widget
 
-import android.app.AlarmManager
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
-import android.os.Build
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.*
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.*
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.provideContent
 import androidx.glance.background
-import androidx.glance.layout.*
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -26,11 +34,7 @@ import com.artem.liquidschedule.domain.ExactScheduleEngine
 import com.artem.liquidschedule.domain.ScheduleEngine
 import com.artem.liquidschedule.model.MediaBadgeType
 import com.artem.liquidschedule.model.ScheduleStatus
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import java.time.LocalDateTime
-import java.time.ZoneId
 
 class ScheduleGlanceWidget : GlanceAppWidget() {
 
@@ -80,7 +84,7 @@ class ScheduleGlanceWidget : GlanceAppWidget() {
     }
 }
 
-@Composable
+@androidx.glance.Composable
 private fun Square2x2GlassContent(
     status: ScheduleStatus,
     bgColor: Color,
@@ -121,11 +125,12 @@ private fun Square2x2GlassContent(
                 .fillMaxSize()
                 .background(ColorProvider(bgColor))
                 .padding(12.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalAlignment = Alignment.Start
         ) {
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.Start,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -137,6 +142,8 @@ private fun Square2x2GlassContent(
                     ),
                     maxLines = 1
                 )
+
+                Spacer(modifier = GlanceModifier.defaultWeight())
 
                 if (mediaBitmap != null) {
                     Image(
@@ -152,6 +159,8 @@ private fun Square2x2GlassContent(
                     )
                 }
             }
+
+            Spacer(modifier = GlanceModifier.height(6.dp))
 
             Column(modifier = GlanceModifier.fillMaxWidth()) {
                 Text(
@@ -173,6 +182,8 @@ private fun Square2x2GlassContent(
                     maxLines = 1
                 )
             }
+
+            Spacer(modifier = GlanceModifier.height(8.dp))
 
             Image(
                 provider = ImageProvider(progressBitmap),
@@ -200,48 +211,5 @@ class ScheduleWidgetReceiver : GlanceAppWidgetReceiver() {
     ) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
         ScheduleAlarmScheduler.scheduleNextBell(context)
-    }
-}
-
-class ScheduleAlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent?) {
-        val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                ScheduleGlanceWidget().updateAll(context)
-                ScheduleAlarmScheduler.scheduleNextBell(context)
-            } finally {
-                pendingResult.finish()
-            }
-        }
-    }
-}
-
-object ScheduleAlarmScheduler {
-    private const val REQ_CODE = 7071
-
-    fun scheduleNextBell(context: Context) {
-        CoroutineScope(Dispatchers.IO).launch {
-            val repo = CustomScheduleRepository(context)
-            val store = repo.getCurrent()
-            val nextTime = ExactScheduleEngine.nextAlarmTrigger(store, LocalDateTime.now())
-            val triggerMillis = nextTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-
-            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val intent = Intent(context, ScheduleAlarmReceiver::class.java)
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            val pi = PendingIntent.getBroadcast(context, REQ_CODE, intent, flags)
-
-            alarmManager.cancel(pi)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (alarmManager.canScheduleExactAlarms()) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pi)
-                } else {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pi)
-                }
-            } else {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pi)
-            }
-        }
     }
 }
